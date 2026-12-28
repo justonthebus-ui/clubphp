@@ -32,7 +32,7 @@ views.php          把結果變成 HTML，送回瀏覽器
 | `config.local.php` | 真正使用的連線設定，已列入 `.gitignore` |
 | `bootstrap.php` | 資料庫連線、登入、權限、錯誤訊息 |
 | `schema.php` | 描述 14 張表的欄位、主鍵和 17 條外來鍵 |
-| `query.php` | 5 個查詢功能的 SQL |
+| `query.php` | 首頁總覽和 5 個查詢功能的 SQL |
 | `maintenance.php` | 輸入檢查、商業規則、新增、修改、刪除 |
 | `views.php` | 產生畫面 |
 | `.htaccess` | 讓 Apache 禁止外面直接開啟 `app` 裡的檔案 |

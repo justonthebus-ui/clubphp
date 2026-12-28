@@ -78,7 +78,11 @@ function resultTable(string $title,array $result,string $emptyText): void {
         }
         echo '</tbody></table></div>';
     }
-    echo '<details class="sql"><summary>查看這個查詢的 SQL</summary><pre>'.h($result['sql']).';</pre><p>? 代入的值：'.h(implode('、',array_map(fn($p)=>$p===''?"''（全部）":"'".$p."'",$result['params']))).'</p></details></section>';
+    sqlDetails($result);
+    echo '</section>';
+}
+function sqlDetails(array $result): void {
+    echo '<details class="sql"><summary>查看這個查詢的 SQL</summary><pre>'.h($result['sql']).';</pre><p>? 代入的值：'.h(implode('、',array_map(fn($p)=>$p===''?"''（全部）":"'".$p."'",$result['params']))).'</p></details>';
 }
 function monthCalendar(string $month,array $data): void {
     $first=new DateTimeImmutable($month.'-01');$days=(int)$first->format('t');$lead=(int)$first->format('N')-1;
@@ -96,8 +100,57 @@ function monthCalendar(string $month,array $data): void {
     echo '</div></div></section>';
 }
 
+// ---------- 首頁總覽 ----------
+function renderHome(PDO $pdo): void {
+    $today=date('Y-m-d');
+    $semester=(string)(options($pdo,'semester')[0][0]??'');          // 最新的學期
+    $total=runQuery($pdo,'home_totals',[$today])['rows'][0];
+    $upcoming=runQuery($pdo,'home_upcoming',[$today]);
+    $clubs=runQuery($pdo,'home_clubs',[$semester]);
+    $unpaid=array_sum(array_map('intval',array_column($clubs['rows'],'未繳')));
+
+    echo '<section class="stats home-stats" aria-label="統計">';
+    foreach ([['社團',$total['社團數'],'個'],['在社學生',$total['在社學生'],'人'],['近期活動',$total['近期活動'],'場'],
+              [trim($semester.' 未繳社費'),$semester===''?'—':$unpaid,$semester===''?'':'人次']] as $i=>[$label,$value,$unit])
+        echo '<div class="stat'.($i===3&&$semester!==''&&$unpaid>0?' alert':'').'"><span>'.h($label).'</span><strong>'.h($value).' <small>'.h($unit).'</small></strong></div>';
+    echo '</section>';
+
+    echo '<section class="panel"><div class="panel-header"><h2>近期活動</h2><a class="btn secondary" href="?area=query&amp;mode=calendar">看行事曆</a></div>';
+    if (!$upcoming['rows']) echo '<div class="empty">目前沒有即將舉辦的活動。</div>';
+    else {
+        echo '<ul class="upcoming">';
+        foreach ($upcoming['rows'] as $r) {
+            $day=new DateTimeImmutable($r['日期']);$used=(int)$r['已報名'];$cap=(int)$r['名額'];
+            [$state,$class]=$r['報名截止']<$today?['已截止','closed']:($used>=$cap?['額滿','full']:['報名中','open']);
+            echo '<li><div class="date-box"><small>'.h($day->format('n')).' 月</small><b>'.h($day->format('j')).'</b><small>週'.['日','一','二','三','四','五','六'][(int)$day->format('w')].'</small></div>';
+            echo '<div class="up-main"><strong>'.h($r['活動']).'</strong><span class="tag '.$class.'">'.$state.'</span><p>'.h($r['社團'].' · '.$r['類型'].' · '.$r['地點']).'</p></div>';
+            echo '<div class="up-count"><span>'.$used.' / '.$cap.' 人</span><div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:'.min(100,round($used/max(1,$cap)*100)).'%"></div></div><small>'.h($r['報名截止']).' 截止</small></div></li>';
+        }
+        echo '</ul>';
+    }
+    sqlDetails($upcoming);
+    echo '</section>';
+
+    echo '<section class="panel"><div class="panel-header"><h2>各社團現況</h2></div>';
+    if (!$clubs['rows']) echo '<div class="empty">目前沒有社團。</div>';
+    else {
+        echo '<div class="club-grid">';
+        foreach ($clubs['rows'] as $c) {
+            $id=rawurlencode($c['編號']);
+            echo '<article class="club-card"><h3>'.h($c['社團']).' <span class="pill">'.h($c['類別']).'</span></h3><dl>';
+            echo '<div><dt>在社社員</dt><dd>'.h($c['社員']).' 人</dd></div><div><dt>餘額</dt><dd>'.h(number_format((float)$c['餘額'])).' 元</dd></div>';
+            if ($semester!=='') echo '<div><dt>未繳社費</dt><dd'.((int)$c['未繳']>0?' class="danger-text"':'').'>'.h($c['未繳']).' 人</dd></div>';
+            echo '</dl><p><a href="?area=query&amp;mode=members&amp;club='.h($id).'">社員名單</a><a href="?area=query&amp;mode=finance&amp;club='.h($id).'">社團財務</a></p></article>';
+        }
+        echo '</div>';
+    }
+    sqlDetails($clubs);
+    echo '</section>';
+}
+
 // ---------- 查詢區 ----------
 function renderQuery(PDO $pdo,string $mode,array $get): void {
+    if ($mode==='home') {renderHome($pdo);return;}
     // 1. 查詢條件；第一次進來先帶第一個選項，直接看得到結果
     $fields=match($mode) {
         'members'=>['club'=>['社團','Club']],

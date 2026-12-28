@@ -8,13 +8,13 @@ require __DIR__.'/app/maintenance.php';
 require __DIR__.'/app/views.php';
 date_default_timezone_set('Asia/Taipei');
 
-$area='query';$mode='members';$table='Club';$error=null;$pdo=null;$list=null;$q='';
+$area='query';$mode='home';$table='Club';$error=null;$pdo=null;$list=null;$q='';
 $record=[];$editToken=null;$deleteToken=null;$affected=[];$post=null;
 try {
     $area=input($_GET,'area','query');
     if (!in_array($area,['query','maintenance'],true)) {$area='query';throw new InputError('功能不存在。');}
-    $mode=input($_GET,'mode','members');
-    if (!isset(modes()[$mode])) {$mode='members';throw new InputError('查詢功能不存在。');}
+    $mode=input($_GET,'mode','home');
+    if (!isset(modes()[$mode])) {$mode='home';throw new InputError('查詢功能不存在。');}
     $table=input($_GET,'table','Club');
     if (!isset(schema()[$table])) {$table='Club';throw new InputError('資料表不存在。');}   // 白名單，不接受任意表名
 

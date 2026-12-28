@@ -1,10 +1,11 @@
 <?php
 declare(strict_types=1);
 // ============================================================
-// query.php：查詢區的 5 個功能（對應測試檔的 A1～A5）
+// query.php：首頁總覽，加上查詢區的 5 個功能（對應測試檔的 A1～A5）
 // ============================================================
 function modes(): array {
     return [
+        'home'=>['總覽','所有社團的現況、近期活動和社費繳交情形。'],
         'members'=>['社員名單','選擇社團，查看幹部、社員和學長姊關係。'],
         'student'=>['學生紀錄','選擇學生，查看加入的社團和報名的活動。'],
         'calendar'=>['活動行事曆','選擇月份，查看各社團活動和報名人數。'],
@@ -34,6 +35,23 @@ function allowedValue(string $value,array $options,string $label,bool $optional=
 // 每個查詢的 SQL 都集中在這裡；? 是參數，由 PDO 安全地帶入
 function querySql(string $name): string {
     return [
+        'home_totals'=>"SELECT (SELECT COUNT(*) FROM Club) AS 社團數,
+  (SELECT COUNT(DISTINCT student_id) FROM Membership WHERE status = '在社') AS 在社學生,
+  (SELECT COUNT(*) FROM Activity WHERE event_date >= ?) AS 近期活動",
+        'home_upcoming'=>"SELECT a.event_date AS 日期, a.title AS 活動, a.activity_type AS 類型, c.name AS 社團, a.location AS 地點, a.deadline AS 報名截止, COUNT(r.student_id) AS 已報名, a.capacity AS 名額
+FROM Activity a
+JOIN Club c ON c.club_id = a.club_id
+LEFT JOIN Registration r ON r.activity_id = a.activity_id AND r.status = '已報名'
+WHERE a.event_date >= ?
+GROUP BY a.activity_id, a.event_date, a.title, a.activity_type, c.name, a.location, a.deadline, a.capacity
+ORDER BY a.event_date, a.activity_id
+LIMIT 5",
+        'home_clubs'=>"SELECT c.club_id AS 編號, c.name AS 社團, c.category AS 類別, c.balance AS 餘額,
+  (SELECT COUNT(*) FROM Membership m WHERE m.club_id = c.club_id AND m.status = '在社') AS 社員,
+  (SELECT COUNT(*) FROM Membership m WHERE m.club_id = c.club_id AND m.status = '在社'
+    AND NOT EXISTS (SELECT 1 FROM MemberFee f WHERE f.membership_id = m.membership_id AND f.semester = ?)) AS 未繳
+FROM Club c
+ORDER BY c.club_id",
         'officers'=>"SELECT o.semester AS 學期, o.position AS 職位, s.name AS 姓名, s.department AS 系所
 FROM Officer o
 JOIN Student s ON s.student_id = o.student_id
